@@ -1,0 +1,596 @@
+import { useState } from "react";
+
+// ── Mock Data ──────────────────────────────────────────────────────────────────
+const USERS = {
+  "client@htaconstruction.com": {
+    password: "hta2024",
+    company: "HTA Construction & Development",
+    logo: "HTA",
+    package: 3,
+    color: "#D4A843",
+    ar: [
+      { invoice: "INV-001", client: "Proyecto Mirador", amount: 45000, due: "2026-05-15", status: "Pending" },
+      { invoice: "INV-002", client: "Edificio Norte", amount: 128000, due: "2026-04-30", status: "Overdue" },
+      { invoice: "INV-003", client: "Residencial Vega", amount: 67500, due: "2026-06-01", status: "Pending" },
+    ],
+    financials: {
+      income: 485000,
+      cogs: 312000,
+      overhead: 54000,
+    },
+  },
+  "demo@legacy.com": {
+    password: "demo123",
+    company: "Demo Company LLC",
+    logo: "DC",
+    package: 2,
+    color: "#6C8EBF",
+    ar: [],
+    financials: {
+      income: 210000,
+      cogs: 145000,
+      overhead: 28000,
+    },
+  },
+};
+
+const PACKAGES = {
+  1: { name: "Package 1", features: ["Monthly P&L Report", "Basic Bookkeeping", "Tax Filing Support"] },
+  2: { name: "Package 2", features: ["Monthly P&L Report", "Full Bookkeeping", "Tax Filing Support", "A/R Tracking"] },
+  3: { name: "Package 3", features: ["Monthly P&L Report", "Full Bookkeeping", "Tax Filing Support", "A/R Tracking", "Financial Projections", "Pricing Analysis", "Budget Planning"] },
+};
+
+const fmt = (n) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+const pct = (a, b) => b ? ((a / b) * 100).toFixed(1) + "%" : "—";
+
+// ── Main App ──────────────────────────────────────────────────────────────────
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [page, setPage] = useState("dashboard");
+
+  if (!user) return <Login onLogin={(u) => { setUser(u); setPage("dashboard"); }} />;
+  return <Portal user={user} page={page} setPage={setPage} onLogout={() => setUser(null)} />;
+}
+
+// ── Login ─────────────────────────────────────────────────────────────────────
+function Login({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [pass, setPass] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handle = () => {
+    setLoading(true);
+    setError("");
+    setTimeout(() => {
+      const u = USERS[email.toLowerCase()];
+      if (u && u.password === pass) {
+        onLogin({ ...u, email });
+      } else {
+        setError("Invalid credentials. Please try again.");
+      }
+      setLoading(false);
+    }, 700);
+  };
+
+  return (
+    <div style={styles.loginBg}>
+      <div style={styles.loginCard}>
+        <div style={styles.loginLogo}>
+          <span style={styles.loginLogoText}>LEGACY</span>
+          <span style={styles.loginLogoSub}>TAX & STRATEGY</span>
+        </div>
+        <div style={styles.loginDivider} />
+        <p style={styles.loginWelcome}>Client Portal</p>
+
+        <div style={styles.inputGroup}>
+          <label style={styles.label}>Email</label>
+          <input
+            style={styles.input}
+            type="email"
+            placeholder="your@email.com"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handle()}
+          />
+        </div>
+        <div style={styles.inputGroup}>
+          <label style={styles.label}>Password</label>
+          <input
+            style={styles.input}
+            type="password"
+            placeholder="••••••••"
+            value={pass}
+            onChange={e => setPass(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handle()}
+          />
+        </div>
+
+        {error && <p style={styles.error}>{error}</p>}
+
+        <button style={{ ...styles.loginBtn, opacity: loading ? 0.7 : 1 }} onClick={handle} disabled={loading}>
+          {loading ? "Signing in…" : "Sign In"}
+        </button>
+
+        <p style={styles.loginHint}>Access provided by Legacy Tax & Strategy</p>
+      </div>
+    </div>
+  );
+}
+
+// ── Portal Shell ──────────────────────────────────────────────────────────────
+function Portal({ user, page, setPage, onLogout }) {
+  const nav = [
+    { id: "dashboard", label: "Dashboard", icon: "▦" },
+    { id: "financials", label: "Financials", icon: "◈" },
+    ...(user.package >= 2 ? [{ id: "ar", label: "A/R", icon: "◉" }] : []),
+    { id: "profile", label: "Profile", icon: "◎" },
+  ];
+
+  return (
+    <div style={styles.shell}>
+      <aside style={styles.sidebar}>
+        <div style={styles.sidebarLogo}>
+          <span style={styles.sidebarLogoText}>LEGACY</span>
+          <span style={styles.sidebarLogoSub}>TAX & STRATEGY</span>
+        </div>
+
+        <div style={styles.clientBadge}>
+          <div style={{ ...styles.clientAvatar, background: user.color }}>
+            {user.logo}
+          </div>
+          <div>
+            <p style={styles.clientName}>{user.company}</p>
+            <p style={styles.clientPkg}>{PACKAGES[user.package].name}</p>
+          </div>
+        </div>
+
+        <nav style={styles.nav}>
+          {nav.map(n => (
+            <button
+              key={n.id}
+              style={{ ...styles.navItem, ...(page === n.id ? styles.navItemActive : {}) }}
+              onClick={() => setPage(n.id)}
+            >
+              <span style={styles.navIcon}>{n.icon}</span>
+              {n.label}
+            </button>
+          ))}
+        </nav>
+
+        <button style={styles.logoutBtn} onClick={onLogout}>← Sign Out</button>
+      </aside>
+
+      <main style={styles.main}>
+        {page === "dashboard" && <Dashboard user={user} setPage={setPage} />}
+        {page === "financials" && <Financials user={user} />}
+        {page === "ar" && <AR user={user} />}
+        {page === "profile" && <Profile user={user} />}
+      </main>
+    </div>
+  );
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+function Dashboard({ user, setPage }) {
+  const { income, cogs, overhead } = user.financials;
+  const netIncome = income - cogs - overhead;
+  const grossProfit = income - cogs;
+
+  const cards = [
+    { label: "Total Income", value: fmt(income), sub: "This period", color: "#1A9E6C" },
+    { label: "COGS", value: fmt(cogs), sub: pct(cogs, income) + " of income", color: "#C0392B" },
+    { label: "Overhead", value: fmt(overhead), sub: pct(overhead, income) + " of income", color: "#E67E22" },
+    { label: "Net Income", value: fmt(netIncome), sub: pct(netIncome, income) + " margin", color: netIncome >= 0 ? "#1A9E6C" : "#C0392B" },
+  ];
+
+  const overdueAR = user.ar.filter(a => a.status === "Overdue");
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.pageHeader}>
+        <h1 style={styles.pageTitle}>Dashboard</h1>
+        <span style={styles.pageDate}>{new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+      </div>
+
+      <div style={styles.cardGrid}>
+        {cards.map(c => (
+          <div key={c.label} style={styles.card}>
+            <p style={styles.cardLabel}>{c.label}</p>
+            <p style={{ ...styles.cardValue, color: c.color }}>{c.value}</p>
+            <p style={styles.cardSub}>{c.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      <div style={styles.section}>
+        <h2 style={styles.sectionTitle}>Income Breakdown</h2>
+        <div style={styles.barWrap}>
+          {[
+            { label: "COGS", val: cogs, color: "#C0392B" },
+            { label: "Overhead", val: overhead, color: "#E67E22" },
+            { label: "Net Income", val: Math.max(netIncome, 0), color: "#1A9E6C" },
+          ].map(b => (
+            <div key={b.label} style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+              <span style={{ ...styles.barLabel }}>{b.label}</span>
+              <div style={styles.barTrack}>
+                <div style={{ ...styles.barFill, width: pct(b.val, income), background: b.color }} />
+              </div>
+              <span style={styles.barAmt}>{fmt(b.val)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {overdueAR.length > 0 && (
+        <div style={{ ...styles.section, borderLeft: "3px solid #C0392B" }}>
+          <h2 style={{ ...styles.sectionTitle, color: "#C0392B" }}>⚠ Overdue A/R Alert</h2>
+          {overdueAR.map(a => (
+            <div key={a.invoice} style={styles.alertRow}>
+              <span>{a.invoice} — {a.client}</span>
+              <span style={{ color: "#C0392B", fontWeight: 700 }}>{fmt(a.amount)}</span>
+            </div>
+          ))}
+          <button style={styles.linkBtn} onClick={() => setPage("ar")}>View all A/R →</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Financials ────────────────────────────────────────────────────────────────
+function Financials({ user }) {
+  const { income, cogs, overhead } = user.financials;
+  const grossProfit = income - cogs;
+  const netIncome = grossProfit - overhead;
+
+  const rows = [
+    { label: "Total Income", value: income, bold: false, accent: false },
+    { label: "Cost of Goods Sold (COGS)", value: -cogs, bold: false, accent: false },
+    { label: "Gross Profit", value: grossProfit, bold: true, accent: false },
+    { label: "Overhead", value: -overhead, bold: false, accent: false },
+    { label: "Net Income", value: netIncome, bold: true, accent: true },
+  ];
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.pageHeader}>
+        <h1 style={styles.pageTitle}>Financials</h1>
+      </div>
+
+      <div style={styles.section}>
+        <h2 style={styles.sectionTitle}>Profit & Loss Statement</h2>
+        <div style={styles.plTable}>
+          {rows.map(r => (
+            <div key={r.label} style={{
+              ...styles.plRow,
+              ...(r.bold ? styles.plRowBold : {}),
+              ...(r.accent ? styles.plRowAccent : {}),
+            }}>
+              <span>{r.label}</span>
+              <span style={{ color: r.value < 0 ? "#C0392B" : r.accent ? "#1A9E6C" : "inherit" }}>
+                {r.value < 0 ? `(${fmt(Math.abs(r.value))})` : fmt(r.value)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={styles.metricsGrid}>
+        <MetricCard label="Gross Margin" value={pct(grossProfit, income)} desc="Profit after COGS" />
+        <MetricCard label="Net Margin" value={pct(netIncome, income)} desc="Final profitability" />
+        <MetricCard label="Overhead Ratio" value={pct(overhead, income)} desc="Fixed cost burden" />
+        <MetricCard label="COGS Ratio" value={pct(cogs, income)} desc="Direct cost efficiency" />
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value, desc }) {
+  return (
+    <div style={styles.metricCard}>
+      <p style={styles.metricValue}>{value}</p>
+      <p style={styles.metricLabel}>{label}</p>
+      <p style={styles.metricDesc}>{desc}</p>
+    </div>
+  );
+}
+
+// ── A/R ───────────────────────────────────────────────────────────────────────
+function AR({ user }) {
+  const [entries, setEntries] = useState(user.ar);
+  const [form, setForm] = useState({ invoice: "", client: "", amount: "", due: "", status: "Pending" });
+  const [adding, setAdding] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const totalAR = entries.reduce((s, e) => s + Number(e.amount), 0);
+  const overdueAR = entries.filter(e => e.status === "Overdue").reduce((s, e) => s + Number(e.amount), 0);
+
+  const addEntry = () => {
+    if (!form.invoice || !form.client || !form.amount) return;
+    setEntries([...entries, { ...form, amount: Number(form.amount) }]);
+    setForm({ invoice: "", client: "", amount: "", due: "", status: "Pending" });
+    setAdding(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.pageHeader}>
+        <h1 style={styles.pageTitle}>Accounts Receivable</h1>
+        <button style={styles.addBtn} onClick={() => setAdding(!adding)}>
+          {adding ? "Cancel" : "+ Add Entry"}
+        </button>
+      </div>
+
+      <div style={styles.cardGrid}>
+        <div style={styles.card}>
+          <p style={styles.cardLabel}>Total A/R</p>
+          <p style={{ ...styles.cardValue, color: "#1A5C9E" }}>{fmt(totalAR)}</p>
+        </div>
+        <div style={styles.card}>
+          <p style={styles.cardLabel}>Overdue</p>
+          <p style={{ ...styles.cardValue, color: "#C0392B" }}>{fmt(overdueAR)}</p>
+        </div>
+        <div style={styles.card}>
+          <p style={styles.cardLabel}>Open Invoices</p>
+          <p style={{ ...styles.cardValue, color: "#1A5C9E" }}>{entries.length}</p>
+        </div>
+      </div>
+
+      {adding && (
+        <div style={styles.formCard}>
+          <h3 style={styles.formTitle}>New A/R Entry</h3>
+          <div style={styles.formGrid}>
+            {[
+              { key: "invoice", label: "Invoice #", type: "text", placeholder: "INV-004" },
+              { key: "client", label: "Client / Project", type: "text", placeholder: "Project name" },
+              { key: "amount", label: "Amount ($)", type: "number", placeholder: "0" },
+              { key: "due", label: "Due Date", type: "date", placeholder: "" },
+            ].map(f => (
+              <div key={f.key} style={styles.inputGroup}>
+                <label style={styles.label}>{f.label}</label>
+                <input
+                  style={styles.input}
+                  type={f.type}
+                  placeholder={f.placeholder}
+                  value={form[f.key]}
+                  onChange={e => setForm({ ...form, [f.key]: e.target.value })}
+                />
+              </div>
+            ))}
+            <div style={styles.inputGroup}>
+              <label style={styles.label}>Status</label>
+              <select style={styles.input} value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+                <option>Pending</option>
+                <option>Overdue</option>
+                <option>Paid</option>
+              </select>
+            </div>
+          </div>
+          <button style={styles.loginBtn} onClick={addEntry}>Save Entry</button>
+        </div>
+      )}
+
+      {saved && <div style={styles.toast}>✓ Entry saved successfully</div>}
+
+      <div style={styles.section}>
+        <h2 style={styles.sectionTitle}>Invoice List</h2>
+        {entries.length === 0 ? (
+          <p style={{ color: "#999", padding: "20px 0" }}>No A/R entries yet. Add your first one above.</p>
+        ) : (
+          <div style={styles.table}>
+            <div style={styles.tableHeader}>
+              <span>Invoice</span><span>Client / Project</span><span>Amount</span><span>Due Date</span><span>Status</span>
+            </div>
+            {entries.map((e, i) => (
+              <div key={i} style={styles.tableRow}>
+                <span style={{ fontWeight: 600 }}>{e.invoice}</span>
+                <span>{e.client}</span>
+                <span>{fmt(e.amount)}</span>
+                <span>{e.due || "—"}</span>
+                <span style={{
+                  ...styles.badge,
+                  background: e.status === "Paid" ? "#1A9E6C22" : e.status === "Overdue" ? "#C0392B22" : "#1A5C9E22",
+                  color: e.status === "Paid" ? "#1A9E6C" : e.status === "Overdue" ? "#C0392B" : "#1A5C9E",
+                }}>{e.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Profile ───────────────────────────────────────────────────────────────────
+function Profile({ user }) {
+  const pkg = PACKAGES[user.package];
+  return (
+    <div style={styles.page}>
+      <div style={styles.pageHeader}>
+        <h1 style={styles.pageTitle}>Profile</h1>
+      </div>
+
+      <div style={styles.profileCard}>
+        <div style={{ ...styles.profileAvatar, background: user.color }}>{user.logo}</div>
+        <div>
+          <h2 style={styles.profileName}>{user.company}</h2>
+          <p style={styles.profileEmail}>{user.email}</p>
+          <div style={{ ...styles.badge, background: "#1A5C9E22", color: "#1A5C9E", display: "inline-block", marginTop: 8 }}>
+            {pkg.name}
+          </div>
+        </div>
+      </div>
+
+      <div style={styles.section}>
+        <h2 style={styles.sectionTitle}>Your Package Includes</h2>
+        <ul style={styles.featureList}>
+          {pkg.features.map(f => (
+            <li key={f} style={styles.featureItem}>
+              <span style={styles.featureCheck}>✓</span> {f}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div style={styles.section}>
+        <h2 style={styles.sectionTitle}>Your Advisor</h2>
+        <div style={styles.advisorCard}>
+          <div style={styles.advisorAvatar}>LT</div>
+          <div>
+            <p style={styles.advisorName}>Legacy Tax & Strategy</p>
+            <p style={styles.advisorSub}>Tijuana, B.C. — United States</p>
+            <p style={styles.advisorSub}>contact@legacytaxstrategy.com</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+const GOLD = "#C9A84C";
+const DARK = "#0F1117";
+const CARD_BG = "#181C27";
+const SIDEBAR_BG = "#0B0E18";
+const TEXT = "#E8EAF0";
+const MUTED = "#6B7280";
+
+const styles = {
+  loginBg: {
+    minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
+    background: `linear-gradient(135deg, #0B0E18 0%, #131828 60%, #0F1520 100%)`,
+    fontFamily: "'Georgia', 'Times New Roman', serif",
+  },
+  loginCard: {
+    background: CARD_BG, borderRadius: 2, padding: "48px 40px", width: "100%", maxWidth: 400,
+    border: "1px solid #2A2F42", boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+  },
+  loginLogo: { textAlign: "center", marginBottom: 4 },
+  loginLogoText: { display: "block", fontSize: 28, letterSpacing: 8, color: GOLD, fontWeight: 700, fontFamily: "Georgia, serif" },
+  loginLogoSub: { display: "block", fontSize: 10, letterSpacing: 4, color: MUTED, marginTop: 4 },
+  loginDivider: { height: 1, background: `linear-gradient(90deg, transparent, ${GOLD}55, transparent)`, margin: "20px 0" },
+  loginWelcome: { textAlign: "center", color: MUTED, fontSize: 13, letterSpacing: 2, marginBottom: 28 },
+  inputGroup: { marginBottom: 16 },
+  label: { display: "block", fontSize: 11, letterSpacing: 1.5, color: MUTED, marginBottom: 6, textTransform: "uppercase" },
+  input: {
+    width: "100%", background: "#0F1117", border: "1px solid #2A2F42", borderRadius: 2,
+    padding: "10px 14px", color: TEXT, fontSize: 14, outline: "none", boxSizing: "border-box",
+    fontFamily: "inherit",
+  },
+  error: { color: "#E55", fontSize: 13, marginBottom: 12, textAlign: "center" },
+  loginBtn: {
+    width: "100%", background: GOLD, color: "#0B0E18", border: "none", borderRadius: 2,
+    padding: "13px", fontSize: 13, letterSpacing: 2, fontWeight: 700, cursor: "pointer",
+    marginTop: 8, textTransform: "uppercase", fontFamily: "Georgia, serif",
+  },
+  loginHint: { textAlign: "center", color: "#3A3F52", fontSize: 11, marginTop: 20, letterSpacing: 1 },
+  shell: { display: "flex", minHeight: "100vh", background: DARK, fontFamily: "'Georgia', serif", color: TEXT },
+  sidebar: {
+    width: 220, background: SIDEBAR_BG, borderRight: "1px solid #1E2235",
+    display: "flex", flexDirection: "column", padding: "28px 0", position: "sticky", top: 0, height: "100vh",
+  },
+  sidebarLogo: { padding: "0 24px 24px", borderBottom: "1px solid #1E2235" },
+  sidebarLogoText: { display: "block", fontSize: 18, letterSpacing: 6, color: GOLD, fontWeight: 700 },
+  sidebarLogoSub: { display: "block", fontSize: 8, letterSpacing: 3, color: MUTED, marginTop: 3 },
+  clientBadge: { display: "flex", alignItems: "center", gap: 10, padding: "16px 24px", borderBottom: "1px solid #1E2235" },
+  clientAvatar: {
+    width: 36, height: 36, borderRadius: 2, display: "flex", alignItems: "center", justifyContent: "center",
+    fontSize: 11, fontWeight: 700, color: "#fff", flexShrink: 0,
+  },
+  clientName: { fontSize: 12, fontWeight: 700, margin: 0, color: TEXT },
+  clientPkg: { fontSize: 10, color: MUTED, margin: 0, marginTop: 2, letterSpacing: 1 },
+  nav: { flex: 1, padding: "16px 0" },
+  navItem: {
+    display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 24px",
+    background: "none", border: "none", color: MUTED, fontSize: 13, cursor: "pointer",
+    textAlign: "left", letterSpacing: 0.5, transition: "all 0.15s",
+  },
+  navItemActive: { color: GOLD, background: "#C9A84C11", borderRight: `2px solid ${GOLD}` },
+  navIcon: { fontSize: 14 },
+  logoutBtn: {
+    background: "none", border: "none", color: "#3A3F52", fontSize: 12, cursor: "pointer",
+    padding: "16px 24px", textAlign: "left", letterSpacing: 1,
+  },
+  main: { flex: 1, overflowY: "auto", background: DARK },
+  page: { padding: "36px 40px", maxWidth: 900 },
+  pageHeader: { display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 28 },
+  pageTitle: { fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: 1, color: TEXT },
+  pageDate: { fontSize: 12, color: MUTED, letterSpacing: 2 },
+  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 16, marginBottom: 32 },
+  card: { background: CARD_BG, border: "1px solid #1E2235", borderRadius: 2, padding: "20px 22px" },
+  cardLabel: { fontSize: 10, letterSpacing: 2, color: MUTED, margin: "0 0 8px", textTransform: "uppercase" },
+  cardValue: { fontSize: 22, fontWeight: 700, margin: "0 0 6px" },
+  cardSub: { fontSize: 11, color: MUTED, margin: 0 },
+  section: { background: CARD_BG, border: "1px solid #1E2235", borderRadius: 2, padding: "24px", marginBottom: 20 },
+  sectionTitle: { fontSize: 12, letterSpacing: 2, color: MUTED, textTransform: "uppercase", margin: "0 0 18px" },
+  barWrap: { marginTop: 8 },
+  barLabel: { fontSize: 12, color: MUTED, width: 100, flexShrink: 0 },
+  barTrack: { flex: 1, height: 8, background: "#1E2235", borderRadius: 1, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: 1, transition: "width 0.6s ease" },
+  barAmt: { fontSize: 12, color: TEXT, width: 90, textAlign: "right", flexShrink: 0 },
+  alertRow: {
+    display: "flex", justifyContent: "space-between", padding: "8px 0",
+    borderBottom: "1px solid #1E2235", fontSize: 13,
+  },
+  linkBtn: {
+    background: "none", border: "none", color: GOLD, fontSize: 12, cursor: "pointer",
+    padding: "10px 0 0", letterSpacing: 1,
+  },
+  plTable: { border: "1px solid #1E2235" },
+  plRow: {
+    display: "flex", justifyContent: "space-between", padding: "12px 16px",
+    borderBottom: "1px solid #1E2235", fontSize: 14, color: TEXT,
+  },
+  plRowBold: { fontWeight: 700 },
+  plRowAccent: { background: "#C9A84C11", color: GOLD },
+  metricsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 16 },
+  metricCard: { background: CARD_BG, border: "1px solid #1E2235", borderRadius: 2, padding: "20px", textAlign: "center" },
+  metricValue: { fontSize: 26, fontWeight: 700, color: GOLD, margin: "0 0 6px" },
+  metricLabel: { fontSize: 12, color: TEXT, margin: "0 0 4px", fontWeight: 600 },
+  metricDesc: { fontSize: 10, color: MUTED, margin: 0, letterSpacing: 1 },
+  addBtn: {
+    background: GOLD, color: "#0B0E18", border: "none", borderRadius: 2,
+    padding: "9px 18px", fontSize: 12, fontWeight: 700, cursor: "pointer", letterSpacing: 1,
+  },
+  formCard: { background: CARD_BG, border: `1px solid ${GOLD}44`, borderRadius: 2, padding: 24, marginBottom: 20 },
+  formTitle: { fontSize: 14, fontWeight: 700, margin: "0 0 16px", color: GOLD, letterSpacing: 1 },
+  formGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 },
+  toast: {
+    background: "#1A9E6C22", border: "1px solid #1A9E6C55", color: "#1A9E6C",
+    padding: "10px 16px", borderRadius: 2, fontSize: 13, marginBottom: 16, letterSpacing: 1,
+  },
+  table: { border: "1px solid #1E2235" },
+  tableHeader: {
+    display: "grid", gridTemplateColumns: "1fr 2fr 1fr 1fr 1fr",
+    padding: "10px 16px", background: "#0B0E18",
+    fontSize: 10, letterSpacing: 2, color: MUTED, textTransform: "uppercase",
+  },
+  tableRow: {
+    display: "grid", gridTemplateColumns: "1fr 2fr 1fr 1fr 1fr",
+    padding: "12px 16px", borderTop: "1px solid #1E2235", fontSize: 13, alignItems: "center",
+  },
+  badge: { padding: "3px 10px", borderRadius: 2, fontSize: 11, fontWeight: 600, letterSpacing: 1 },
+  profileCard: {
+    display: "flex", alignItems: "center", gap: 20,
+    background: CARD_BG, border: "1px solid #1E2235", borderRadius: 2, padding: 28, marginBottom: 20,
+  },
+  profileAvatar: {
+    width: 64, height: 64, borderRadius: 2, display: "flex", alignItems: "center", justifyContent: "center",
+    fontSize: 18, fontWeight: 700, color: "#fff", flexShrink: 0,
+  },
+  profileName: { fontSize: 20, fontWeight: 700, margin: "0 0 4px" },
+  profileEmail: { fontSize: 13, color: MUTED, margin: 0 },
+  featureList: { listStyle: "none", padding: 0, margin: 0 },
+  featureItem: { padding: "8px 0", borderBottom: "1px solid #1E2235", fontSize: 14, display: "flex", alignItems: "center", gap: 10 },
+  featureCheck: { color: GOLD, fontWeight: 700 },
+  advisorCard: { display: "flex", alignItems: "center", gap: 16 },
+  advisorAvatar: {
+    width: 44, height: 44, borderRadius: 2, background: GOLD, color: "#0B0E18",
+    display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 14,
+  },
+  advisorName: { fontWeight: 700, margin: "0 0 4px", fontSize: 14 },
+  advisorSub: { color: MUTED, fontSize: 12, margin: "2px 0" },
+};
